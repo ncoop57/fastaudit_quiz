@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FastAudit / Audit Hooks Study Quiz</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --panel2: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #60a5fa;
+      --accent2: #34d399;
+      --bad: #fb7185;
+      --warn: #fbbf24;
+      --border: #374151;
+      --code: #020617;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(96,165,250,.18), transparent 35%),
+        radial-gradient(circle at bottom right, rgba(52,211,153,.12), transparent 35%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 28px 18px 60px;
+    }
+
+    header {
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      font-size: clamp(1.7rem, 3vw, 2.6rem);
+      margin: 0 0 8px;
+      letter-spacing: -0.03em;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin: 24px 0 18px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn, button {
+      border: 1px solid var(--border);
+      background: var(--panel2);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 650;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #07111f;
+      border-color: var(--accent);
+    }
+
+    button:hover, .tab-btn:hover {
+      filter: brightness(1.12);
+    }
+
+    .panel {
+      display: none;
+      background: rgba(17, 24, 39, .88);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 20px 70px rgba(0,0,0,.25);
+    }
+
+    .panel.active { display: block; }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 14px 0 22px;
+      align-items: center;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(96,165,250,.15);
+      color: #bfdbfe;
+      border: 1px solid rgba(96,165,250,.3);
+      font-size: .88rem;
+    }
+
+    .question {
+      border: 1px solid var(--border);
+      background: rgba(31, 41, 55, .62);
+      border-radius: 16px;
+      padding: 16px;
+      margin: 14px 0;
+    }
+
+    .question h3 {
+      margin: 0 0 10px;
+      font-size: 1.03rem;
+    }
+
+    .option {
+      display: block;
+      padding: 9px 10px;
+      margin: 8px 0;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, .55);
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+
+    .option:hover {
+      border-color: var(--accent);
+    }
+
+    .option input {
+      margin-right: 8px;
+    }
+
+    .review {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(2, 6, 23, .45);
+      border: 1px solid var(--border);
+    }
+
+    .correct { color: var(--accent2); font-weight: 750; }
+    .incorrect { color: var(--bad); font-weight: 750; }
+    .warn { color: var(--warn); font-weight: 700; }
+
+    #resultBox {
+      display: none;
+      margin-top: 20px;
+      border: 1px solid var(--border);
+      background: rgba(2, 6, 23, .55);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .score {
+      font-size: 1.5rem;
+      font-weight: 800;
+      margin: 0 0 8px;
+    }
+
+    article h2 {
+      margin-top: 26px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+
+    article h3 {
+      margin-top: 20px;
+      color: #bfdbfe;
+    }
+
+    code, pre {
+      background: var(--code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    code {
+      padding: 2px 5px;
+    }
+
+    pre {
+      padding: 12px;
+      overflow-x: auto;
+    }
+
+    .wiki-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: rgba(31, 41, 55, .62);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .copy-status {
+      color: var(--accent2);
+      min-height: 1.3em;
+      font-size: .95rem;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 160px;
+      background: var(--code);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: .94rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>FastAudit, Python Audit Hooks, and Sandboxing</h1>
+      <p class="subtitle">Interactive quiz + study wiki. Everything is contained in this single HTML file.</p>
+    </header>
+
+    <nav class="tabs" aria-label="Tabs">
+      <button class="tab-btn active" data-tab="quiz">Quiz</button>
+      <button class="tab-btn" data-tab="wiki">Study Wiki</button>
+    </nav>
+
+    <section id="quiz" class="panel active">
+      <h2>Quiz</h2>
+      <p class="small">
+        Answer the questions, then submit. You’ll get a score, explanations, and a copyable performance report.
+      </p>
+
+      <div class="toolbar">
+        <button id="submitQuiz">Submit quiz</button>
+        <button id="resetQuiz">Reset</button>
+        <button id="copyPerformance">Copy performance report</button>
+        <span id="quizCopyStatus" class="copy-status"></span>
+      </div>
+
+      <div id="questions"></div>
+
+      <div id="resultBox">
+        <p class="score" id="scoreLine"></p>
+        <p id="scoreComment"></p>
+        <textarea id="performanceText" readonly></textarea>
+      </div>
+    </section>
+
+    <section id="wiki" class="panel">
+      <h2>Study Wiki</h2>
+      <div class="toolbar">
+        <button id="copyWiki">Copy wiki to clipboard</button>
+        <span id="wikiCopyStatus" class="copy-status"></span>
+      </div>
+
+      <article id="wikiContent">
+        <h2>Big picture</h2>
+        <p>
+          Python audit hooks are a way to observe sensitive runtime events. A hook receives an
+          event name and event-specific arguments, then can allow the operation to continue or raise an error.
+        </p>
+
+        <div class="wiki-grid">
+          <div class="card">
+            <h3>Audit event</h3>
+            <p>
+              An event raised by Python or user code, such as <code>open</code>,
+              <code>subprocess.Popen</code>, or a custom event like <code>fastaudit.call</code>.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Audit hook</h3>
+            <p>
+              A callback installed with <code>sys.addaudithook</code>. It is called as
+              <code>hook(event, args)</code>.
+            </p>
+          </div>
+          <div class="card">
+            <h3>FastAudit</h3>
+            <p>
+              A policy layer on top of audit hooks. It classifies events, checks permissions,
+              and can use <code>sys.monitoring</code> to catch calls into native code.
+            </p>
+          </div>
+        </div>
+
+        <h2>Audit hooks: what they receive</h2>
+        <p>
+          A normal Python audit hook receives two things:
+        </p>
+        <pre><code>def hook(event, args):
+    ...</code></pre>
+        <ul>
+          <li><code>event</code>: a string naming the event.</li>
+          <li><code>args</code>: event-specific arguments.</li>
+        </ul>
+        <p>
+          The hook does not receive a stack frame as a formal argument. However, because audit hooks
+          run synchronously while the operation is happening, code can inspect the current stack using
+          tools such as <code>inspect.currentframe()</code> or <code>sys._getframe()</code>.
+        </p>
+
+        <h2>Why classify events?</h2>
+        <p>
+          FastAudit separates sensitive events into categories because different kinds of operations need
+          different policies.
+        </p>
+
+        <h3>Default-deny events</h3>
+        <p>
+          Some operations are dangerous by nature. These are good candidates for default denial.
+        </p>
+        <ul>
+          <li>Creating subprocesses.</li>
+          <li>Loading native dynamic libraries.</li>
+          <li>Using mechanisms like <code>ctypes</code> to call native code.</li>
+          <li>Changing sensitive internals.</li>
+        </ul>
+        <p>
+          The core question is: <strong>should this kind of operation be allowed at all?</strong>
+        </p>
+
+        <h3>Directory-modifying events</h3>
+        <p>
+          Other operations are not inherently bad, but need location-based checks. Writing a file is often
+          normal. The important question is where the write happens.
+        </p>
+        <ul>
+          <li>Writing to an allowed temp/output directory may be fine.</li>
+          <li>Writing to source files, home directories, or sensitive locations may be forbidden.</li>
+        </ul>
+        <p>
+          The core question is: <strong>is this filesystem mutation inside an allowed location?</strong>
+        </p>
+
+        <h2>Third-party libraries and audit coverage</h2>
+        <p>
+          Audit hooks only run when an audit event is raised. The Python standard library and CPython
+          runtime raise many useful events. Third-party Python libraries may still trigger audit events
+          transitively if they call audited stdlib operations.
+        </p>
+        <pre><code>third-party Python library
+  → calls open() or os.remove()
+  → CPython/stdlib raises audit event
+  → audit hook sees it</code></pre>
+        <p>
+          But native extensions can bypass those audited paths.
+        </p>
+        <pre><code>third-party native extension
+  → calls Rust/C filesystem API directly
+  → no Python open() call
+  → possibly no audit event</code></pre>
+
+        <h2>Dynamic libraries and ctypes</h2>
+        <p>
+          A dynamic library is compiled native code loaded at runtime.
+        </p>
+        <ul>
+          <li>Linux: <code>.so</code></li>
+          <li>macOS: <code>.dylib</code></li>
+          <li>Windows: <code>.dll</code></li>
+        </ul>
+        <p>
+          <code>ctypes</code> is a Python standard-library module that allows Python code to load and call
+          functions from native dynamic libraries. This is powerful but sensitive, because native code can
+          bypass many Python-level controls.
+        </p>
+
+        <h2>sys.monitoring</h2>
+        <p>
+          <code>sys.monitoring</code> is a general low-level event system. It can report events such as
+          function calls. It does not specifically mean “native code call.” Instead, FastAudit can use
+          monitoring events to notice that a call happened, then classify the callable.
+        </p>
+        <pre><code>sys.monitoring: "a call happened"
+FastAudit: "what kind of callable is this?"</code></pre>
+        <p>
+          FastAudit can then ignore ordinary Python calls, rely on existing stdlib audit events for
+          standard operations, and raise a custom event such as <code>fastaudit.call</code> for calls into
+          suspicious native/non-Python code.
+        </p>
+
+        <h3>The DISABLE performance trick</h3>
+        <p>
+          Monitoring every call can be expensive. Python’s monitoring API can allow a callback to disable
+          future events for a particular call site. FastAudit can use this to say, in effect:
+        </p>
+        <pre><code>"This call site is safe; don't report it again."</code></pre>
+
+        <h2>Closures and immutable data</h2>
+        <p>
+          A closure is a function together with variables from the scope where it was created.
+        </p>
+        <pre><code>def outer(data):
+    def inner():
+        return data
+    return inner</code></pre>
+        <p>
+          Here, <code>inner</code> “closes over” <code>data</code>. It can still use <code>data</code> after
+          <code>outer</code> returns.
+        </p>
+        <p>
+          In a sandboxing/policy system, closures are useful because trusted policy data can live inside
+          the audit machinery instead of in an obvious global variable that sandboxed code might mutate.
+        </p>
+        <p>
+          But a closure alone is not enough. The data should also be immutable:
+        </p>
+        <ul>
+          <li><code>tuple</code> instead of <code>list</code></li>
+          <li><code>frozenset</code> instead of <code>set</code></li>
+          <li>frozen/immutable dict-like structures instead of mutable dicts</li>
+        </ul>
+        <p>
+          Short version:
+        </p>
+        <ul>
+          <li>Closure: hides or controls access to the reference.</li>
+          <li>Immutable data: prevents mutation even if a reference is obtained.</li>
+        </ul>
+
+        <h2>Context managers</h2>
+        <p>
+          A context manager controls setup and cleanup around a block of code.
+        </p>
+        <pre><code>with something():
+    run_code_here()</code></pre>
+        <p>
+          It means:
+        </p>
+        <ol>
+          <li>Enter: set something up.</li>
+          <li>Run the block.</li>
+          <li>Exit: clean up, even if an exception happened.</li>
+        </ol>
+        <p>
+          For FastAudit, a context manager can temporarily activate auditing policy while sandboxed code runs,
+          then restore the previous state afterward.
+        </p>
+
+        <h2>Context variables</h2>
+        <p>
+          A <code>ContextVar</code> is like context-local state. It is safer than a plain global variable
+          when async tasks, nested runs, or concurrent execution are involved.
+        </p>
+        <p>
+          In FastAudit-style code, a context variable can hold the active audit config:
+        </p>
+        <pre><code>cfg = ctx.get()
+if cfg is None:
+    return
+chk(cfg, event, args)</code></pre>
+        <p>
+          This means:
+        </p>
+        <ul>
+          <li>If no config is active in this execution context, ignore audit events.</li>
+          <li>If a config is active, enforce that config’s policy.</li>
+        </ul>
+
+        <h3>Why tokens matter</h3>
+        <p>
+          <code>tok = ctx.set(cfg)</code> stores a new value and returns a token representing the previous
+          value. Later, <code>ctx.reset(tok)</code> restores that previous value.
+        </p>
+        <p>
+          This matters for nesting:
+        </p>
+        <pre><code>enter outer: ctx = cfg_outer
+enter inner: ctx = cfg_inner
+exit inner:  ctx = cfg_outer
+exit outer:  ctx = previous value, often None</code></pre>
+        <p>
+          Without this, an inner sandbox could accidentally turn off or corrupt an outer sandbox.
+        </p>
+
+        <h2>ContextVar as stack-walking fallback</h2>
+        <p>
+          Sometimes code tries to find the relevant globals by walking stack frames. That can fail in async
+          cases such as <code>asyncio.gather</code>, because the logical execution context may no longer have
+          the original frame in the visible Python stack.
+        </p>
+        <p>
+          A <code>ContextVar</code> can store the relevant globals for the current execution context. Then,
+          if stack walking fails, the code can still recover the right environment.
+        </p>
+
+        <h2>Key mental models</h2>
+        <ul>
+          <li><strong>Audit hooks:</strong> “Tell me when sensitive runtime events happen.”</li>
+          <li><strong>FastAudit:</strong> “Apply policy to those events.”</li>
+          <li><strong>sys.monitoring:</strong> “Tell me when low-level execution events, like calls, happen.”</li>
+          <li><strong>Native code risk:</strong> “This may bypass Python-level audit events.”</li>
+          <li><strong>Closure:</strong> “Keep trusted policy data inside controlled machinery.”</li>
+          <li><strong>Immutable data:</strong> “Prevent the policy data from being rewritten.”</li>
+          <li><strong>Context manager:</strong> “Activate policy for this block, then restore.”</li>
+          <li><strong>ContextVar:</strong> “Store active config for this execution context, not the whole process.”</li>
+        </ul>
+      </article>
+    </section>
+  </div>
+
+  <script>
+    const quiz = [
+      {
+        q: "What arguments does a standard Python audit hook receive?",
+        choices: [
+          "The event name and event-specific args",
+          "The event name, args, and the exact stack frame",
+          "Only the event name",
+          "Only the current stack frame"
+        ],
+        answer: 0,
+        explain: "A hook installed with sys.addaudithook is called like hook(event, args). It can inspect the stack, but the frame is not passed as a formal argument."
+      },
+      {
+        q: "Why does FastAudit separate default-deny events from directory-modifying events?",
+        choices: [
+          "Because directory-modifying events are always safe",
+          "Because some operations are dangerous by nature, while writes often depend on the target path",
+          "Because only directory-modifying events can raise audit hooks",
+          "Because default-deny events are always from third-party libraries"
+        ],
+        answer: 1,
+        explain: "Default-deny events are dangerous by capability. Directory modifications are often normal, so the policy usually checks whether the path is allowed."
+      },
+      {
+        q: "If a third-party Python library calls Python's built-in open(), what usually happens?",
+        choices: [
+          "No audit event can fire because it is third-party code",
+          "An audit event can fire because open() is an audited CPython/stdlib operation",
+          "Only sys.monitoring can detect it",
+          "The library must use ctypes first"
+        ],
+        answer: 1,
+        explain: "Third-party Python code can trigger audit events transitively when it uses audited CPython or stdlib operations."
+      },
+      {
+        q: "Why might a Rust or C extension escape normal Python audit events?",
+        choices: [
+          "Because native extensions cannot write files",
+          "Because they may perform operations directly through native APIs instead of audited Python APIs",
+          "Because audit hooks only work on Windows",
+          "Because sys.addaudithook disables native extensions"
+        ],
+        answer: 1,
+        explain: "If native code writes files using Rust/C APIs directly, it may bypass Python's open/os paths and therefore not raise Python audit events."
+      },
+      {
+        q: "What is a dynamic library?",
+        choices: [
+          "A Python function that changes its name",
+          "A compiled native code library loaded at runtime, such as .so, .dylib, or .dll",
+          "A file that Python automatically audits line by line",
+          "A list whose contents change dynamically"
+        ],
+        answer: 1,
+        explain: "Dynamic libraries contain compiled native code and can be loaded while a program is running."
+      },
+      {
+        q: "What is ctypes?",
+        choices: [
+          "A stdlib module for calling functions in native dynamic libraries",
+          "A type checker for Python annotations",
+          "A replacement for contextvars",
+          "A FastAudit-only audit hook"
+        ],
+        answer: 0,
+        explain: "ctypes lets Python load and call functions from native libraries, which is powerful and security-sensitive."
+      },
+      {
+        q: "What does sys.monitoring provide in this design?",
+        choices: [
+          "A dedicated native-call-only detector",
+          "A general low-level event system that can report calls; FastAudit then classifies them",
+          "A way to mutate tuples",
+          "A replacement for audit hooks"
+        ],
+        answer: 1,
+        explain: "sys.monitoring can report call events generally. FastAudit decides whether a call is ordinary Python, stdlib, native, etc."
+      },
+      {
+        q: "Why is the sys.monitoring DISABLE behavior useful?",
+        choices: [
+          "It disables all audit hooks forever",
+          "It lets safe call sites stop producing future monitoring events, improving performance",
+          "It turns mutable data into immutable data",
+          "It forces every call to raise an exception"
+        ],
+        answer: 1,
+        explain: "Monitoring every call can be expensive. Disabling known-safe call sites avoids repeated checks."
+      },
+      {
+        q: "What is a closure?",
+        choices: [
+          "A function plus variables it captured from its defining scope",
+          "A file that has been closed",
+          "An audit event that blocks subprocesses",
+          "A ContextVar token"
+        ],
+        answer: 0,
+        explain: "A closure lets an inner function keep using variables from the outer function after the outer function has returned."
+      },
+      {
+        q: "Why use immutable data such as tuples or frozensets for policy data?",
+        choices: [
+          "Because immutable data is faster to print",
+          "Because sandboxed code should not be able to rewrite the policy rules",
+          "Because audit hooks only accept tuples",
+          "Because sys.monitoring requires frozensets"
+        ],
+        answer: 1,
+        explain: "If policy data is mutable and reachable, sandboxed code might change the rules. Immutability helps prevent that."
+      },
+      {
+        q: "What does a context manager mainly provide here?",
+        choices: [
+          "A way to activate audit policy for a block and restore state afterward",
+          "A way to permanently install all Python packages",
+          "A way to convert Python functions into native libraries",
+          "A way to remove all stack frames"
+        ],
+        answer: 0,
+        explain: "A context manager is ideal for temporary setup/cleanup, such as turning policy enforcement on for a block."
+      },
+      {
+        q: "In code like `tok = ctx.set(cfg)` followed by `ctx.reset(tok)`, what does reset do?",
+        choices: [
+          "Always sets the context variable to None",
+          "Restores whatever value existed before this specific set",
+          "Deletes the ContextVar object",
+          "Disables all sys.monitoring events"
+        ],
+        answer: 1,
+        explain: "The token remembers the previous value. This supports nesting correctly."
+      },
+      {
+        q: "Why does nesting matter for ContextVars in audit contexts?",
+        choices: [
+          "An inner context should restore the outer config when it exits",
+          "Python requires exactly two nested contexts",
+          "Nesting prevents all exceptions",
+          "Nesting makes mutable lists immutable"
+        ],
+        answer: 0,
+        explain: "If an inner context simply set the value to None on exit, it could accidentally disable an outer active audit context."
+      },
+      {
+        q: "What does this FastAudit hook pattern mean: `cfg = ctx.get(); if cfg is None: return; chk(cfg, event, args)`?",
+        choices: [
+          "Ignore events unless this execution context has an active config",
+          "Block every audit event in the process",
+          "Only monitor directory writes",
+          "Convert every event into a sys.monitoring event"
+        ],
+        answer: 0,
+        explain: "The ContextVar stores the active config for the current execution context. If no config is active, the hook ignores the event."
+      },
+      {
+        q: "Why might a ContextVar be used as a fallback when stack walking fails?",
+        choices: [
+          "Because async execution can lose the expected frame chain, but the logical context can still carry the right value",
+          "Because ContextVars expose native memory addresses",
+          "Because stack walking never works in Python",
+          "Because ContextVars automatically audit all lists"
+        ],
+        answer: 0,
+        explain: "In async cases like asyncio.gather, the stack may not contain the frame you expected. A ContextVar can preserve the relevant environment."
+      }
+    ];
+
+    const questionsEl = document.getElementById("questions");
+    const resultBox = document.getElementById("resultBox");
+    const scoreLine = document.getElementById("scoreLine");
+    const scoreComment = document.getElementById("scoreComment");
+    const performanceText = document.getElementById("performanceText");
+
+    function renderQuiz() {
+      questionsEl.innerHTML = "";
+      quiz.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "question";
+        div.id = `question-${idx}`;
+
+        const h = document.createElement("h3");
+        h.textContent = `${idx + 1}. ${item.q}`;
+        div.appendChild(h);
+
+        item.choices.forEach((choice, cidx) => {
+          const label = document.createElement("label");
+          label.className = "option";
+
+          const input = document.createElement("input");
+          input.type = "radio";
+          input.name = `q${idx}`;
+          input.value = cidx;
+
+          label.appendChild(input);
+          label.appendChild(document.createTextNode(choice));
+          div.appendChild(label);
+        });
+
+        const review = document.createElement("div");
+        review.className = "review";
+        review.id = `review-${idx}`;
+        review.style.display = "none";
+        div.appendChild(review);
+
+        questionsEl.appendChild(div);
+      });
+    }
+
+    function selectedAnswer(idx) {
+      const checked = document.querySelector(`input[name="q${idx}"]:checked`);
+      return checked ? Number(checked.value) : null;
+    }
+
+    function submitQuiz() {
+      let correct = 0;
+      const lines = [];
+      const now = new Date().toLocaleString();
+
+      lines.push("FastAudit / Audit Hooks Quiz Performance");
+      lines.push(`Date: ${now}`);
+      lines.push("");
+
+      quiz.forEach((item, idx) => {
+        const sel = selectedAnswer(idx);
+        const isCorrect = sel === item.answer;
+        if (isCorrect) correct++;
+
+        const review = document.getElementById(`review-${idx}`);
+        review.style.display = "block";
+        review.innerHTML = `
+          <div>${isCorrect ? '<span class="correct">Correct</span>' : '<span class="incorrect">Incorrect</span>'}</div>
+          <div><strong>Your answer:</strong> ${sel === null ? '<span class="warn">No answer</span>' : escapeHtml(item.choices[sel])}</div>
+          <div><strong>Correct answer:</strong> ${escapeHtml(item.choices[item.answer])}</div>
+          <div><strong>Explanation:</strong> ${escapeHtml(item.explain)}</div>
+        `;
+
+        lines.push(`${idx + 1}. ${item.q}`);
+        lines.push(`   My answer: ${sel === null ? "No answer" : item.choices[sel]}`);
+        lines.push(`   Correct answer: ${item.choices[item.answer]}`);
+        lines.push(`   Result: ${isCorrect ? "correct" : "incorrect"}`);
+        lines.push(`   Explanation: ${item.explain}`);
+        lines.push("");
+      });
+
+      const pct = Math.round((correct / quiz.length) * 100);
+      resultBox.style.display = "block";
+      scoreLine.textContent = `Score: ${correct}/${quiz.length} (${pct}%)`;
+
+      if (pct >= 90) scoreComment.textContent = "Excellent — you have a strong working model of the concepts.";
+      else if (pct >= 75) scoreComment.textContent = "Good — you understand the main ideas, with a few areas to tighten.";
+      else if (pct >= 55) scoreComment.textContent = "Developing — review the wiki sections for the questions you missed.";
+      else scoreComment.textContent = "Needs study — start with the big-picture model, then revisit the quiz.";
+
+      lines.splice(3, 0, `Score: ${correct}/${quiz.length} (${pct}%)`, "");
+      performanceText.value = lines.join("\n");
+      resultBox.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function resetQuiz() {
+      document.querySelectorAll("input[type=radio]").forEach(i => i.checked = false);
+      document.querySelectorAll(".review").forEach(r => {
+        r.style.display = "none";
+        r.innerHTML = "";
+      });
+      resultBox.style.display = "none";
+      performanceText.value = "";
+      setStatus("quizCopyStatus", "");
+    }
+
+    async function copyText(text, statusId) {
+      if (!text.trim()) {
+        setStatus(statusId, "Nothing to copy yet.");
+        return;
+      }
+
+      try {
+        await navigator.clipboard.writeText(text);
+        setStatus(statusId, "Copied.");
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        setStatus(statusId, "Copied.");
+      }
+    }
+
+    function wikiAsText() {
+      const title = "FastAudit / Audit Hooks Study Wiki";
+      return title + "\n" + "=".repeat(title.length) + "\n\n" +
+        document.getElementById("wikiContent").innerText.trim();
+    }
+
+    function setStatus(id, msg) {
+      const el = document.getElementById(id);
+      el.textContent = msg;
+      if (msg) setTimeout(() => { el.textContent = ""; }, 2200);
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    document.getElementById("submitQuiz").addEventListener("click", submitQuiz);
+    document.getElementById("resetQuiz").addEventListener("click", resetQuiz);
+    document.getElementById("copyPerformance").addEventListener("click", () => {
+      copyText(performanceText.value, "quizCopyStatus");
+    });
+    document.getElementById("copyWiki").addEventListener("click", () => {
+      copyText(wikiAsText(), "wikiCopyStatus");
+    });
+
+    renderQuiz();
+  </script>
+</body>
+</html>
+
